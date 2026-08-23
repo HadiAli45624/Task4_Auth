@@ -1,10 +1,11 @@
-from fastapi import FastAPI, Request, Response, HTTPException
+from fastapi import FastAPI, Request, Response, HTTPException, Header
 from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 import os
 from pydantic import BaseModel
 from supabase import create_client, Client
 from contextlib import asynccontextmanager
+from typing import Optional
 
 load_dotenv()
 
@@ -58,6 +59,23 @@ async def login(data:LoginRequest):
         'refresh_token': response.session.refresh_token,
     }
 
+@app.get('/public/info')
+def publicinfo():
+    return JSONResponse({'message': "Hello Stranger! This information is public"})
+
+@app.get('/protected/profile')
+async def get_profile(authorization: Optional[str] = Header(None)):
+    if not authorization:
+        return JSONResponse(status_code=401, content={"error": "Access token required"})
+
+    parts = authorization.split(" ")
+    if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
+        return JSONResponse(status_code=401, content={"error": "Access token required"})
+
+    token = parts[1]
+
+    # TODO: verify token with Supabase in a later step
+    return {"message": "Token received", "token": token}
 
 
 if __name__ == "__main__":
