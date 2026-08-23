@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, Response, HTTPException, Header
+from fastapi import FastAPI, Request, Response, HTTPException, Header, Depends
 from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 import os
@@ -25,6 +25,26 @@ app = FastAPI(lifespan=lifespan)
 class LoginRequest(BaseModel):
     email:str
     password:str
+
+
+async def get_user(authorization: Optional[str] = Header(None)):
+    if  not authorization:
+        raise HTTPException(status_code=401, detail='Access token required')
+
+    parts = authorization.split(' ')
+
+    if len(parts) != 2 or parts[0] != 'Bearer' or not parts[1]:
+        raise HTTPException(status_code=401, detail= 'Access Token Required')
+
+    token = parts[1]
+
+    try: 
+        user_response = supabase.auth.get_user(token)
+    except Exception as e:
+        raise HTTPException(status_code=401, detail='Invalid or Expired token')
+
+    user = user_response.user
+    return user
 
 
 @app.post('/auth/signup')
@@ -67,18 +87,17 @@ def publicinfo():
     return JSONResponse({'message': "Hello Stranger! This information is public"})
 
 @app.get('/protected/profile')
-async def get_profile(authorization: Optional[str] = Header(None)):
-    if not authorization:
-        return JSONResponse(status_code=401, content={"error": "Access token required"})
+async def get_profile(current_user = Depends(get_user)):
+    return {'email': current_user.email, 'id' : current_user.id}
 
-    parts = authorization.split(" ")
-    if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
-        return JSONResponse(status_code=401, content={"error": "Access token required"})
+@app.post('/protected/logout')
+async def logout(current_user = Depends(get_user)):
+    try:
+        supabase.auth.sign_out()
+    except Exception as e:
+        return HTTPException(status_code=401, detail = str(e))
 
-    token = parts[1]
-
-    return {"message": "Token received", "token": token}
-
+    return Response(status_code=204)
 
 if __name__ == "__main__":
     import uvicorn
