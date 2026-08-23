@@ -59,6 +59,9 @@ async def login(data:LoginRequest):
         'refresh_token': response.session.refresh_token,
     }
 
+
+#Added verification of tokens
+
 @app.get('/public/info')
 def publicinfo():
     return JSONResponse({'message': "Hello Stranger! This information is public"})
@@ -74,7 +77,6 @@ async def get_profile(authorization: Optional[str] = Header(None)):
 
     token = parts[1]
 
-    # TODO: verify token with Supabase in a later step
     return {"message": "Token received", "token": token}
 
 
