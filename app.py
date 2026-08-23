@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request, Response, HTTPException, Header, Depends
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from dotenv import load_dotenv
 import os
 from pydantic import BaseModel
@@ -21,22 +22,15 @@ async def lifespan(app: FastAPI):
     print("Shutting down")
 
 app = FastAPI(lifespan=lifespan)
+security = HTTPBearer()
 
 class LoginRequest(BaseModel):
     email:str
     password:str
 
 
-async def get_user(authorization: Optional[str] = Header(None)):
-    if  not authorization:
-        raise HTTPException(status_code=401, detail='Access token required')
-
-    parts = authorization.split(' ')
-
-    if len(parts) != 2 or parts[0] != 'Bearer' or not parts[1]:
-        raise HTTPException(status_code=401, detail= 'Access Token Required')
-
-    token = parts[1]
+async def get_user(authorization: HTTPAuthorizationCredentials = Depends(security)):
+    token =  authorization.credentials
 
     try: 
         user_response = supabase.auth.get_user(token)
